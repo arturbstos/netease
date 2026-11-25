@@ -1,0 +1,24 @@
+{
+  "users_with_5plus_first_pages": 387789,
+  "pct_of_them_with_90pct_in_one_numbering": 39.1,
+  "main_numbering_by_scroll_third_pct": {
+    "1": {
+      "doubled": 0.4,
+      "from_0": 99.4,
+      "from_1": 0.2,
+      "none": 0.0
+    },
+    "2": {
+      "doubled": 5.7,
+      "from_0": 7.0,
+      "from_1": 87.2,
+      "none": 0.0
+    },
+    "3": {
+      "doubled": 6.3,
+      "from_0": 12.5,
+      "from_1": 80.9,
+      "none": 0.3
+    }
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "viewing time per click": {
+    "p50": 16.32,
+    "p90": 51.9,
+    "p99": 150.98,
+    "p99.9": 512.46,
+    "max": 41186.62,
+    "negative values": 1
+  },
+  "raw feed position": {
+    "p50": 3.0,
+    "p90": 65.0,
+    "p99": 357.0,
+    "p99.9": 1133.0,
+    "max": 14924.0,
+    "above 1000": 74196
+  },
+  "feed position after conversion": {
+    "p50": 3.0,
+    "p90": 64.0,
+    "p99": 356.0,
+    "p99.9": 1132.0,
+    "max": 14923.0,
+    "above 1000": 74073
+  },
+  "top 1% of users by cards shown": {
+    "share of cards shown, %": 27.6,
+    "share of clicks, %": 40.7
+  }
+}

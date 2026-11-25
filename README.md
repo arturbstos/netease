@@ -16,7 +16,7 @@ the last run on all users, so it can be read without the data.
 
 | Path | Content |
 |---|---|
-| `notebooks/` | the seven notebooks of the analysis, run in the order below |
+| `notebooks/` | the eight notebooks of the analysis, run in the order below |
 | `src/thesis/` | shared code: paths and settings, the snapshot panel, statistics, the click model and the slow steps |
 | `outputs/` | saved results as JSON and CSV, and the charts in `outputs/figures/` |
 | `run_all.sh` | runs every notebook from top to bottom |
@@ -27,14 +27,15 @@ the last run on all users, so it can be read without the data.
 | Notebook | What it does |
 |---|---|
 | `01_data` | converts the raw files, audits them, puts the feed position on one scale, explores the data and builds the panel of snapshots |
+| `E1_exploration` | checks missing values in every field, the distributions and extreme values of the counts, the numbering of the feed position and which user fields were recorded after the month |
 | `02_rq2_prediction` | predicts return and clicks, checks calibration, tests what early actions add, builds and evaluates the inactive label |
 | `03_rq3_recommender` | fits the click model, measures the gain from re-ordering cards within a page, relates first-page content to return and simulates the policies |
 | `04_rq1_active_users` | describes active users by what they do the following week, their characteristics and their preferences |
-| `A1_model_checks` | compares learners and tests user weights, creator features and variety features |
+| `A1_model_checks` | compares learners and tests user weights, creator features, variety features and a 14-day outcome |
 | `A2_segmentation` | clusters users by how they use the feed |
 | `05_figures` | draws every chart of the thesis from the saved results |
 
-The notebooks run in the order 01, 02, 03, 04, A1, A2, 05. A snapshot is one user on one day the user visited the feed,
+The notebooks run in the order 01, E1, 02, 03, 04, A1, A2, 05. E1 brings together the exploration behind the decisions of notebook 01, first done in separate scripts during the project, so that each decision can be checked against its evidence. A snapshot is one user on one day the user visited the feed,
 with the user's behavior up to that day and what the user did in the seven days after it.
 
 ## Where each figure and table of the thesis comes from

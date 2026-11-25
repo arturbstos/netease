@@ -24,7 +24,7 @@ while [[ $# -gt 0 ]]; do
     *) echo "Unknown option: $1"; exit 1 ;;
   esac
 done
-ORDER=(01 02 03 04 A1 A2 05)   # the figures (05) come last: they read the results of every other notebook
+ORDER=(01 E1 02 03 04 A1 A2 05)   # the figures (05) come last: they read the results of every other notebook
 
 # ---- Python environment -------------------------------------------------------
 PY_BIN="${PYTHON:-python3}"

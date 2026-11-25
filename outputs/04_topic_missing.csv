@@ -1,0 +1,8 @@
+grp,cards,no_topic_pct,impressions,click_rate_pct,impressions_pct
+type 1,136476.0,32.06,,,
+type 2,116479.0,23.63,,,
+published 0-30 days before,93920.0,23.11,,,
+published 31-90 days before,71836.0,25.42,,,
+published 91+ days before,87199.0,35.91,,,
+cards with a topic,,,47729864.0,4.69,82.65
+cards without a topic,,,10016513.0,6.32,17.35

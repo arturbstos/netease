@@ -1,0 +1,53 @@
+table,field,rows,missing_pct
+impressions,row_id,57750395,0.0
+impressions,userId,57750395,0.0
+impressions,mlogId,57750395,0.0
+impressions,dt,57750395,0.0
+impressions,impressPosition,57750395,0.0
+impressions,impressTime,57750395,0.0
+impressions,isClick,57750395,0.0
+impressions,isLike,57750395,0.0
+impressions,isComment,57750395,0.0
+impressions,isShare,57750395,0.0
+impressions,isViewComment,57750395,0.0
+impressions,isIntoPersonalHomepage,57750395,0.0
+impressions,mlogViewTime,57750395,95.17
+impressions,has_detail,57750395,0.0
+impressions,detail_quoted,57750395,0.0
+impressions,detail_n,57750395,98.73
+users,userId,2085533,0.0
+users,province,2085533,0.02
+users,age,2085533,35.55
+users,gender,2085533,35.55
+users,registeredMonthCnt,2085533,0.02
+users,followCnt,2085533,0.02
+users,level,2085533,0.02
+cards,mlogId,252955,0.0
+cards,songId,252955,0.0
+cards,artistId,252955,0.0
+cards,creatorId,252955,0.0
+cards,publishTime,252955,0.0
+cards,type,252955,0.0
+cards,contentId,252955,28.18
+cards,talkId,252955,0.0
+card statistics,mlogId,4191677,0.0
+card statistics,dt,4191677,0.0
+card statistics,userImprssionCount,4191677,0.0
+card statistics,userClickCount,4191677,0.0
+card statistics,userLikeCount,4191677,0.0
+card statistics,userCommentCount,4191677,0.0
+card statistics,userShareCount,4191677,0.0
+card statistics,userViewCommentCount,4191677,0.0
+card statistics,userIntoPersonalHomepageCount,4191677,0.0
+card statistics,userFollowCreatorCount,4191677,0.0
+creators,creatorId,90534,0.0
+creators,gender,90534,41.97
+creators,registeredMonthCnt,90534,0.0
+creators,follows,90534,0.0
+creators,followeds,90534,0.0
+creators,creatorType,90534,0.0
+creators,level,90534,0.0
+creator statistics,creatorId,2572512,0.0
+creator statistics,dt,2572512,0.0
+creator statistics,PushlishMlogCnt,2572512,0.0
+"impressions, clicks only",mlogViewTime,2870438,3.21

@@ -1,6 +1,6 @@
 """Feed position on one scale (written by notebook 01, read by every later step).
 
-The raw impressPosition field mixes three numbering schemes, found in the audit of notebook 01:
+The raw impressPosition field mixes three numbering schemes, found in notebook E1 (exploration):
   from_0   the first page of the feed is numbered 0,1,2,3 (top left, top right, bottom left, bottom right)
   from_1   the first page is numbered 1,2,3,4, as the data documentation describes
   doubled  two copies of the first page are logged at the same moment, each numbered 1,2,3,4
