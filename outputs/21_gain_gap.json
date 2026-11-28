@@ -1,0 +1,49 @@
+{
+  "model": "plus_slot",
+  "test_cards_days16_30": 3987537,
+  "share_cards_unseen": 0.1872,
+  "click_rate_unseen_vs_seen": [
+    0.0311,
+    0.0548
+  ],
+  "click_model_gain_all_pages_pct": 2.52,
+  "all_pages_2_to_6": {
+    "pages": 1091183,
+    "cards": 3459814,
+    "share_of_test_clicks": 0.7367,
+    "observed_gain_pct_of_these_pages": 7.66,
+    "observed_gain_pct_of_all_test_clicks": 5.65,
+    "click_model_gain_pct": 3.0,
+    "gap_pct_points": 4.67,
+    "gap_ci95": [
+      3.87,
+      5.51
+    ]
+  },
+  "pages_all_cards_seen": {
+    "pages": 565092,
+    "cards": 1650331,
+    "share_of_test_clicks": 0.4276,
+    "observed_gain_pct_of_these_pages": 5.28,
+    "observed_gain_pct_of_all_test_clicks": 2.26,
+    "click_model_gain_pct": 3.51,
+    "gap_pct_points": 1.78,
+    "gap_ci95": [
+      0.79,
+      2.77
+    ]
+  },
+  "pages_with_an_unseen_card": {
+    "pages": 526091,
+    "cards": 1809483,
+    "share_of_test_clicks": 0.309,
+    "observed_gain_pct_of_these_pages": 8.36,
+    "observed_gain_pct_of_all_test_clicks": 2.58,
+    "click_model_gain_pct": 2.51,
+    "gap_pct_points": 5.85,
+    "gap_ci95": [
+      4.39,
+      7.13
+    ]
+  }
+}

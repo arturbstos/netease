@@ -78,7 +78,8 @@ of the thesis. The diagrams (Figures 1.1 and 4.1 to 4.4) are drawn in the thesis
 
 The checks reported in the text are in `A1_model_checks` (learners, user weights, creator and variety features, the
 14-day outcome: `11_compare_*.json`, `12_*.json`) and in `03_rq3_recommender` (pages shown sorted or reversed by
-chance: `21_reorder_validation.json`).
+chance: `21_reorder_validation.json`). The comparison of the observed and click-model gains on pages whose cards the
+click model had all seen is the step `03.gain_gap` of `run_heavy.py` (`21_gain_gap.json`).
 
 ## Data
 

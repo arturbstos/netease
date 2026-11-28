@@ -608,3 +608,125 @@ def first_page():
     base[["userId", "origin_day", "quality", "video", "pages"] + FEAS_COLS].to_parquet(
         path("23_first_page_options.parquet"), index=False)                      # used by the policies (section 7)
     write_json("23_content_mix.json", res)
+
+
+# ---------------------------------------------------------------------------------------------------------------------
+def _gain_gap_tables(tmp):
+    """The rows gain_gap() needs, written to parquet in a separate process (DuckDB's memory is then fully released)."""
+    panel_users = pd.read_parquet(P / f"panel{TAG}.parquet", columns=["userId"]).drop_duplicates("userId")
+    panel_users["bucket"] = [int(hashlib.md5(x.encode()).hexdigest()[:8], 16) % 100 for x in panel_users.userId]
+    # only the rows needed (training users' days 1-15 to fit, test users' days 16-30 to re-order), with the same
+    # slot, page depth and creator-aware rate as cm.prepare()
+    con = connect(keep_order=False)
+    con.register("users", panel_users)
+    g = cm.platform_rate(con, P)
+    con.execute(f"CREATE TABLE card_prior AS {cm.card_prior_sql(P)}")
+    con.execute(f"""CREATE TABLE creator_prior AS SELECT creatorId, dt_apply,
+        sum(impr) OVER (PARTITION BY creatorId ORDER BY dt_apply) AS cr_impr, sum(clicks) OVER (PARTITION BY creatorId ORDER BY dt_apply) AS cr_clicks
+      FROM (SELECT m.creatorId, CAST(s.dt AS INT) + 1 AS dt_apply, sum(CAST(s.userImprssionCount AS BIGINT)) AS impr, sum(CAST(s.userClickCount AS BIGINT)) AS clicks
+            FROM '{P}/mlog_stats.parquet' s JOIN '{P}/mlog_demographics.parquet' m USING (mlogId) GROUP BY 1, 2)""")
+    base = f"""SELECT i.row_id, CAST(i.dt AS INT) AS dt, i.userId, i.mlogId, i.impressTime, i.impressPosition, i.isClick::FLOAT AS y,
+        least(row_number() OVER (PARTITION BY i.userId, i.impressTime ORDER BY i.impressPosition, i.mlogId, i.row_id), 6) - 1 AS slot,
+        {cm.POS_DEPTH.replace('userId', 'i.userId').replace('impressPosition', 'i.impressPosition').replace('impressTime', 'i.impressTime')} AS depth
+        FROM read_parquet('{P}/impressions_place/d*.parquet') i JOIN users u USING (userId)"""
+    con.execute(f"CREATE TABLE tr AS {base} WHERE u.bucket < 70 AND CAST(i.dt AS INT) <= 15")
+    con.execute(f"""CREATE TABLE lt AS SELECT b.*, (coalesce(cp.cum_clicks, 0) + {cm.K} * (({g} * {cm.K} + coalesce(cr.cr_clicks, 0)
+            - coalesce(cp.cum_clicks, 0)) / ({cm.K} + coalesce(cr.cr_impr, 0) - coalesce(cp.cum_impr, 0)))) / (coalesce(cp.cum_impr, 0) + {cm.K}) AS card_ctr_cr
+        FROM ({base} WHERE u.bucket >= 85 AND CAST(i.dt AS INT) >= 16) b
+        LEFT JOIN '{P}/mlog_demographics.parquet' m USING (mlogId)
+        ASOF LEFT JOIN card_prior cp ON cp.mlogId = b.mlogId AND b.dt >= cp.dt_apply
+        ASOF LEFT JOIN creator_prior cr ON cr.creatorId = m.creatorId AND b.dt >= cr.dt_apply""")
+    for col in ("userId", "mlogId"):
+        con.execute(f"""CREATE TABLE map_{col} AS SELECT v, (row_number() OVER (ORDER BY v) - 1)::INT AS code FROM
+            (SELECT DISTINCT coalesce({col}, '~missing') AS v FROM (SELECT {col} FROM tr UNION ALL SELECT {col} FROM lt))""")
+    sizes = {col: con.execute(f"SELECT count(*) FROM map_{col}").fetchone()[0] for col in ("userId", "mlogId")}
+    sizes.update(creatorId=1, talkId=1, card_type=1)
+    cols = """map_userId.code AS u, map_mlogId.code AS c, 0::TINYINT AS k, 0::TINYINT AS t, 0::TINYINT AS ty,
+              slot::SMALLINT AS slot, depth::SMALLINT AS depth, y"""
+    join = lambda tb: f"""FROM {tb} JOIN map_userId ON map_userId.v = coalesce({tb}.userId, '~missing')
+              JOIN map_mlogId ON map_mlogId.v = coalesce({tb}.mlogId, '~missing')"""
+    con.execute(f"COPY (SELECT {cols} {join('tr')}) TO '{tmp}/trn.parquet' (FORMAT parquet)")
+    con.execute("SET preserve_insertion_order=true")
+    con.execute(f"COPY (SELECT {cols}, impressTime, card_ctr_cr {join('lt')} ORDER BY u, impressTime, slot, row_id) TO '{tmp}/late.parquet' (FORMAT parquet)")
+    con.close()
+    import json
+    (tmp / "sizes.json").write_text(json.dumps(sizes))
+
+
+@step("03.gain_gap", ["21_gain_gap.json"])
+def gain_gap():
+    """Why the click model's gain from re-ordering is lower than the observed gain. Both are computed on the same test
+    pages of 2-6 cards (days 16-30), for the creator-aware order, split by whether every card of the page was seen by the
+    click model in training. If the gap comes from unseen cards, which all receive the average appeal, it should close
+    on pages whose cards were all seen."""
+    import json, multiprocessing
+    tmp = P / "_gain_gap_tmp"
+    tmp.mkdir(exist_ok=True)
+    pr = multiprocessing.get_context("spawn").Process(target=_gain_gap_tables, args=(tmp,))
+    pr.start(); pr.join()
+    assert pr.exitcode == 0, "building the tables failed"
+    sizes = json.loads((tmp / "sizes.json").read_text())
+    trn = pd.read_parquet(tmp / "trn.parquet")
+    print("fitting on", len(trn), "rows", flush=True)
+    m = cm.fit(sizes, trn, by_group=False, hierarchy=False)             # the chosen model of 03.click_model (plus_slot)
+    del trn
+    gc.collect()
+    late = pd.read_parquet(tmp / "late.parquet")
+    for f_ in tmp.iterdir():
+        f_.unlink()
+    tmp.rmdir()
+
+    page = late.groupby(["u", "impressTime"], sort=False).ngroup().values
+    k = np.bincount(page)[page]                                          # cards on the row's page
+    seen = m["seen_c"][late.c.values]
+    all_seen = np.bincount(page, ~seen)[page] == 0                       # every card of the page seen in training
+    f = m["sf"][late.slot.values]
+    cf = cm.card_effect(m, late)                                         # unseen cards: average appeal (1)
+    score = late.card_ctr_cr.values
+    order = np.lexsort((-score, page))                                   # within each page, best card first
+    f_sorted = np.lexsort((-f, page))
+    f_new = np.empty(len(late)); f_new[order] = f[f_sorted]              # as in 03.click_model: k-th best card takes the k-th largest slot factor
+    rank = np.empty(len(late), np.int64)                                 # rank of the card within its page
+    start = np.r_[0, np.flatnonzero(np.diff(page[order])) + 1]
+    pos = np.arange(len(late)) - np.repeat(start, np.diff(np.r_[start, len(late)]))
+    rank[order] = pos
+    s, y, u = late.slot.values.astype(np.int64), late.y.values.astype(float), late.u.values
+    NU = sizes["userId"]
+    x_log, x_new = cf * f, cf * f_new
+    tot_clicks_user = np.bincount(u, y, NU)
+    del late
+    gc.collect()
+
+    sets = {"all_pages_2_to_6": (k >= 2) & (k <= 6), "pages_all_cards_seen": (k >= 2) & (k <= 6) & all_seen,
+            "pages_with_an_unseen_card": (k >= 2) & (k <= 6) & ~all_seen}
+    cell = (k * 7 + rank) * 7 + s
+
+    def gains(sel, w):
+        wu = w[u[sel]]
+        Y = np.bincount(cell[sel], y[sel] * wu, 343).reshape(7, 7, 7)
+        N = np.bincount(cell[sel], wu, 343).reshape(7, 7, 7)
+        g = 0.0
+        for kk in range(2, 7):
+            M = np.divide(Y[kk, :kk, :kk], N[kk, :kk, :kk], out=np.zeros((kk, kk)), where=N[kk, :kk, :kk] > 0)
+            g += N[kk, 0, :kk].sum() * np.trace(M) - Y[kk, :kk, :kk].sum()
+        obs = g / Y.sum()
+        mod = (x_new[sel] * wu).sum() / (x_log[sel] * wu).sum() - 1
+        return obs, mod, g / (tot_clicks_user * w).sum()
+
+    rng = np.random.default_rng(SEED)
+    W = [rng.poisson(1.0, NU).astype(float) for _ in range(200)]
+    one = np.ones(NU)
+    out = {"model": "plus_slot", "test_cards_days16_30": int(len(y)), "share_cards_unseen": round(float((~seen).mean()), 4),
+           "click_rate_unseen_vs_seen": [round(float(y[~seen].mean()), 4), round(float(y[seen].mean()), 4)],
+           "click_model_gain_all_pages_pct": round(100 * float(x_new.sum() / x_log.sum() - 1), 2)}
+    for name, sel in sets.items():
+        o, md, o_all = gains(sel, one)
+        bs = np.array([gains(sel, w)[:2] for w in W])
+        out[name] = {"pages": int(sel.sum() and np.unique(page[sel]).size), "cards": int(sel.sum()),
+                     "share_of_test_clicks": round(float(y[sel].sum() / y.sum()), 4),
+                     "observed_gain_pct_of_these_pages": round(100 * float(o), 2),
+                     "observed_gain_pct_of_all_test_clicks": round(100 * float(o_all), 2),
+                     "click_model_gain_pct": round(100 * float(md), 2),
+                     "gap_pct_points": round(100 * float(o - md), 2),
+                     "gap_ci95": [round(100 * float(np.quantile(bs[:, 0] - bs[:, 1], q)), 2) for q in (0.025, 0.975)]}
+    write_json("21_gain_gap.json", out)
