@@ -926,3 +926,57 @@ def history():
                             "pseudo_r2_minus_all_ci95": ci(bt[(g, "r2")] - bt[("all", "r2")])})}
                     for g in P_}
     write_json("26_early_actions.json", early)
+
+
+@step("02.recalibration_history", ["13_recalibration_history.json"], needs=["02.models"])
+def recalibration_history():
+    """Return models recalibrated separately by days of history: one log-odds shift per history band, fitted on
+    validation snapshots from days 2 to 8 (as 02.recalibration) and applied to the test period. Histories of 8 days or
+    more share one shift, since validation snapshots of days 2 to 8 have at most 8 days of history."""
+    from thesis.config import TAG
+    _, FEATS, tr, va, te = panel()
+    (a, b, c), k, n = target_sets("R", tr, va, te)
+    D = read("10_predictions.parquet")
+    V = D[(D.target == "R") & (D.set == "valid")].reset_index(drop=True)
+    T = D[(D.target == "R") & (D.set == "test")].reset_index(drop=True)
+    assert (V.userId.values == b.userId.values).all() and (T.userId.values == c.userId.values).all()
+    con = connect()
+    hist = con.execute(f"SELECT userId, origin_day, history_days FROM '{P}/panel{TAG}.parquet'").df()
+    con.close()
+    band = lambda d: np.digitize(d, [2, 4, 8])                 # 0: 1 day, 1: 2-3, 2: 4-7, 3: 8 or more
+    hv = band(V.merge(hist, on=["userId", "origin_day"], how="left").history_days.values)
+    ht = band(T.merge(hist, on=["userId", "origin_day"], how="left").history_days.values)
+    names = ["1", "2-3", "4-7", "8+"]
+    wv, day = user_w(b), V.origin_day.values
+    kv, nv = V.k.values.astype(float), V.n.values.astype(float)
+    kc, nc = T.k.values.astype(float), T.n.values.astype(float)
+    L0 = ll_rows(kc, nc, np.full(len(T), k(a).sum() / n(a).sum()))
+    win = (day >= RECAL_FIRST_DAY) & (day <= RECAL_LAST_DAY)
+    res = {"window": f"validation snapshots on days {RECAL_FIRST_DAY}-{RECAL_LAST_DAY}", "bands": names,
+           "test_rows": len(T), "observed_return_rate": round(float(kc.sum() / nc.sum()), 4)}
+    for m in CAL_MODELS:
+        p0 = T[m].values
+        shifts = np.array([float(binom_fit(_logit(V[m].values[win & (hv == j)]), kv[win & (hv == j)], nv[win & (hv == j)],
+                                           wv[win & (hv == j)], slope=False)[0]) for j in range(4)])
+        p1 = 1 / (1 + np.exp(-(_logit(p0) + shifts[ht])))
+        L_0, L_1 = ll_rows(kc, nc, p0), ll_rows(kc, nc, p1)
+
+        def scores(w):
+            return {"bias_before": 100 * ((w * p0 * nc).sum() - (w * kc).sum()) / (w * nc).sum(),
+                    "bias_after": 100 * ((w * p1 * nc).sum() - (w * kc).sum()) / (w * nc).sum(),
+                    "r2_before": 1 - (w @ L_0) / (w @ L0), "r2_after": 1 - (w @ L_1) / (w @ L0)}
+
+        point, bt = scores(np.ones(len(T))), boot(scores, T)
+        by = {}
+        for j, nm in enumerate(names):
+            s = ht == j
+            by[nm] = {"test_rows": int(s.sum()), "logodds_shift": round(shifts[j], 4),
+                      "pred_minus_obs_pp_before": round(float(100 * ((p0 * nc)[s].sum() - kc[s].sum()) / nc[s].sum()), 2),
+                      "pred_minus_obs_pp_after": round(float(100 * ((p1 * nc)[s].sum() - kc[s].sum()) / nc[s].sum()), 2)}
+        res[m] = {"pred_minus_obs_pp_before": round(float(point["bias_before"]), 3),
+                  "pred_minus_obs_pp_after": round(float(point["bias_after"]), 3),
+                  "pred_minus_obs_pp_after_ci95": ci(bt.bias_after, 3),
+                  "pseudo_r2_before": round(float(point["r2_before"]), 4),
+                  "pseudo_r2_after": round(float(point["r2_after"]), 4),
+                  "pseudo_r2_gain_ci95": ci(bt.r2_after - bt.r2_before), "by_history": by}
+    write_json("13_recalibration_history.json", res)
