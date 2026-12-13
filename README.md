@@ -7,10 +7,24 @@ the content feed of NetEase Cloud Music (Zhang et al. 2020) and answers three qu
 2. How can the platform predict whether a user will be active or inactive from early actions such as clicks, likes and shares?
 3. How can the recommender be designed to maximize the number of active users?
 
-Authors: Artur Bastos, Benedikt Kasior, Lu Gan and Luca Illies. Supervisor: Yufei Shen. Work Project, November 2026.
+Authors: Artur Bastos, Benedikt Kasior, Lu Gan and Luca Illies. Supervisor: Yufei Shen. Work Project, December 2026. This is the version submitted with the thesis on December 13, 2026 (tag
+`submission-2026-12-13`).
 
 Every number and chart in the thesis is produced by the notebooks in `notebooks/`. Each notebook shows the results of
 the last run on all users, so it can be read without the data.
+
+## Main results
+
+| Result | Value | Notebook | Result file |
+|---|---|---|---|
+| Return in the next 7 days, AUC on unseen test users (LightGBM) | 0.819 | `02_rq2_prediction` | `10_panel_models.json` |
+| Same, scorecard on ten counts | 0.815 | `02_rq2_prediction` | `10_panel_models.json` |
+| Clicks in the next 7 days, AUC (LightGBM) | 0.812 | `02_rq2_prediction` | `10_panel_models.json` |
+| Users labeled inactive against the others: next-week return | 56.4% against 56.6% | `02_rq2_prediction` | `19_inactive_label.json` |
+| Users labeled inactive against the others: next-week clicks per user | 0.14 against 1.33 | `02_rq2_prediction` | `19_inactive_label.json` |
+| Gain in clicks from re-ordering each page, observed (platform click rate / pulled toward the creator's record) | +4.3% / +5.7% | `03_rq3_recommender` | `21_observed_rerank.json` |
+| Same, estimated with the click model | +2.5% | `03_rq3_recommender` | `21_rerank.json` |
+| Share of inactive users with re-ordering and a better first page (cutoff 10%) | 8.72% | `03_rq3_recommender` | `24_policy.json` |
 
 ## Contents
 
@@ -65,6 +79,8 @@ of the thesis. The diagrams (Figures 1.1 and 4.1 to 4.4) are drawn in the thesis
 | Figure 5.12 | `03_rq3_recommender` | `24_policy.json` |
 | Table 3.1 | `01_data` | `01_audit.json` |
 | Table 3.2 | `01_data` | `01_profile_missingness.csv` |
+| Table 4.2 | `02_rq2_prediction` | `10_panel_models.json` (rows of each set) |
+| Table 4.3 | `src/thesis/panel.py` | the feature groups (`FEATURE_GROUPS`) |
 | Table 4.4 | `02_rq2_prediction` | `10_tuning.json` |
 | Table 5.1 | `02_rq2_prediction` | `10_panel_models.json`, `14_bgnbd.json` |
 | Table 5.2 | `02_rq2_prediction` | `13_calibration_by_history.csv` |
@@ -82,10 +98,27 @@ chance: `21_reorder_validation.json`). The comparison of the observed and click-
 click model had all seen is the step `03.gain_gap` of `run_heavy.py` (`21_gain_gap.json`). The correction of return by length of history is the step `02.recalibration_history`
 (`13_recalibration_history.json`).
 
+Tables 2.1, 4.1 and 6.1 summarize the literature, the research design and the recommendations, and are not computed.
+
+The extra clicks at the scale of the whole feed and the size of an online test are computed in the last section of
+`03_rq3_recommender` (`27_business_case.json`). The thesis applies the gains of test users, 5.65% observed and 2.52%
+from the click model (`21_gain_gap.json`), to the 1,966,445 clicks a day of the whole feed on days 16 to 30, which
+gives about 111,000 and 50,000 extra clicks a day. The values 114,053 and 87,900 in `27_business_case.json` apply the
+gains measured on all users of the data instead.
+
 ## Data
 
 The data is not included. It was released for research by NetEase Cloud Music and the Revenue Management and Pricing
-Section of INFORMS and is subject to the provider's terms. Place the six CSV files, unchanged, in
+(RMP) Section of INFORMS and is subject to the provider's terms, so it is not redistributed here. Members of
+the INFORMS RMP Section can download it from the data hosting website of the section, as one compressed file with six
+CSV tables (about 6.3 GB unpacked). It covers November 1 to 30, 2019: more than 57 million impressions of content
+cards shown to a random sample of 2,085,533 users, with the users' clicks, likes and other actions, and the
+characteristics of the users, the cards and their creators. The data is described in
+
+Zhang, Dennis J., Ming Hu, Xiaofei Liu, Yuxiang Wu, and Yong Li. 2020. "NetEase Cloud Music Data." SSRN Working
+Paper 3554826. https://doi.org/10.2139/ssrn.3554826
+
+Place the six CSV files, unchanged, in
 
     data/csv_data/   impression_data.csv, user_demographics.csv, mlog_demographics.csv, mlog_stats.csv,
                      creator_demographics.csv, creator_stats.csv
@@ -106,6 +139,9 @@ Python 3.10 or newer is required, and on macOS `brew install libomp` for LightGB
     ./run_all.sh --sample 10      # quick test on 10% of users (results get the suffix _s10)
 
 A full run takes about an hour and a half on a laptop. On a Mac, `caffeinate -i ./run_all.sh` keeps it awake.
+The results in the thesis come from a full run on a MacBook Air (13-inch, 2025) with an Apple M4 chip and 16 GB of
+memory, on macOS with Python 3.13.9 and the package versions in `requirements.txt`. The raw CSV files take about 6.3 GB and the derived tables in `parquet/` about 2.7 GB, so about
+10 GB of free disk space is needed.
 `THESIS_MEM` (default 8GB) and `THESIS_THREADS` (default 8) set the resources of DuckDB.
 
 The slow steps (model fits, resampling, scans of the impressions) are functions in `src/thesis/heavy/`. A notebook asks
